@@ -164,7 +164,29 @@ public class ConversionesController : ControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<HistorialConversion>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<HistorialConversion>>> BuscarHistorialPorTipoAsync(string tipoConversion)
     {
+        if (string.IsNullOrWhiteSpace(tipoConversion))
+        {
+            return BadRequest("El tipo de conversión es obligatorio.");
+        }
+
         return Ok(await _repositorio.BuscarPorTipoAsync(tipoConversion));
+    }
+
+    /// <summary>Registra un error mediante sp_RegistrarError, como solicita el examen.</summary>
+    [HttpPost("errores")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> RegistrarErrorAsync([FromBody] RegistroError registroError)
+    {
+        if (!ModelState.IsValid
+            || string.IsNullOrWhiteSpace(registroError.NombreProcedimiento)
+            || string.IsNullOrWhiteSpace(registroError.MensajeError))
+        {
+            return BadRequest("El procedimiento y el mensaje del error son obligatorios.");
+        }
+
+        await _repositorio.RegistrarErrorAsync(registroError);
+        return NoContent();
     }
 
     /// <summary>Expone una respuesta controlada para errores no manejados.</summary>
@@ -172,7 +194,8 @@ public class ConversionesController : ControllerBase
     [Route("/api/errores/no-controlado")]
     public IActionResult ErrorNoControlado()
     {
-        _registrador.LogError("Se controló una excepción no manejada en la API.");
+        var caracteristicaError = HttpContext.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerPathFeature>();
+        _registrador.LogError(caracteristicaError?.Error, "Se controló una excepción no manejada en la API para {Ruta}.", caracteristicaError?.Path);
         return Problem("Ocurrió un error no controlado. Revise el registro de la aplicación.", statusCode: StatusCodes.Status500InternalServerError);
     }
 

@@ -12,4 +12,5 @@ public interface IRepositorioHistorialConversion
     Task EliminarAsync(int idHistorialConversion, string usuarioModificacion);
     Task<IReadOnlyList<HistorialConversion>> BuscarPorTipoAsync(string tipoConversion);
     Task<string> EjecutarFuncionAsync(string nombreFuncion, string valorEntrada);
+    Task RegistrarErrorAsync(RegistroError registroError);
 }

@@ -42,7 +42,7 @@ public class RepositorioHistorialConversion : IRepositorioHistorialConversion
             var parametrosCreacion = new[] { parametros[1], parametros[2], parametros[3], parametros[4] };
             var historialCreado = await _contexto.HistorialConversiones
                 .FromSqlRaw(
-                    "EXEC dbo.sp_InsertarHistorialConversion @tipo_conversion, @valor_entrada, @valor_salida, @usuario_creacion",
+                    "EXEC dbo.sp_InsertarHistorialConversion @TipoConversion, @ValorEntrada, @ValorSalida, @UsuarioCreacion",
                     parametrosCreacion)
                 .AsNoTracking()
                 .SingleAsync();
@@ -76,10 +76,10 @@ public class RepositorioHistorialConversion : IRepositorioHistorialConversion
     {
         try
         {
-            var parametroId = new SqlParameter("@id_historial_conversion", SqlDbType.Int) { Value = idHistorialConversion };
+            var parametroId = new SqlParameter("@IdHistorialConversion", SqlDbType.Int) { Value = idHistorialConversion };
 
             return await _contexto.HistorialConversiones
-                .FromSqlRaw("EXEC dbo.sp_ObtenerHistorialConversionPorId @id_historial_conversion", parametroId)
+                .FromSqlRaw("EXEC dbo.sp_ObtenerHistorialConversionPorId @IdHistorialConversion", parametroId)
                 .AsNoTracking()
                 .SingleOrDefaultAsync();
         }
@@ -98,7 +98,7 @@ public class RepositorioHistorialConversion : IRepositorioHistorialConversion
             var parametrosActualizacion = new[] { parametros[0], parametros[1], parametros[2], parametros[3], parametros[5] };
             var historialActualizado = await _contexto.HistorialConversiones
                 .FromSqlRaw(
-                    "EXEC dbo.sp_ActualizarHistorialConversion @id_historial_conversion, @tipo_conversion, @valor_entrada, @valor_salida, @usuario_modificacion",
+                    "EXEC dbo.sp_ActualizarHistorialConversion @IdHistorialConversion, @TipoConversion, @ValorEntrada, @ValorSalida, @UsuarioModificacion",
                     parametrosActualizacion)
                 .AsNoTracking()
                 .SingleAsync();
@@ -116,11 +116,11 @@ public class RepositorioHistorialConversion : IRepositorioHistorialConversion
     {
         try
         {
-            var parametroId = new SqlParameter("@id_historial_conversion", SqlDbType.Int) { Value = idHistorialConversion };
-            var parametroUsuario = new SqlParameter("@usuario_modificacion", SqlDbType.VarChar, 100) { Value = usuarioModificacion };
+            var parametroId = new SqlParameter("@IdHistorialConversion", SqlDbType.Int) { Value = idHistorialConversion };
+            var parametroUsuario = new SqlParameter("@UsuarioEliminacion", SqlDbType.VarChar, 100) { Value = usuarioModificacion };
 
             await _contexto.Database.ExecuteSqlRawAsync(
-                "EXEC dbo.sp_EliminarHistorialConversion @id_historial_conversion, @usuario_modificacion",
+                "EXEC dbo.sp_EliminarHistorialConversion @IdHistorialConversion, @UsuarioEliminacion",
                 parametroId,
                 parametroUsuario);
         }
@@ -135,10 +135,10 @@ public class RepositorioHistorialConversion : IRepositorioHistorialConversion
     {
         try
         {
-            var parametroTipo = new SqlParameter("@tipo_conversion", SqlDbType.VarChar, 100) { Value = tipoConversion };
+            var parametroTipo = new SqlParameter("@TipoConversion", SqlDbType.VarChar, 100) { Value = tipoConversion };
 
             return await _contexto.HistorialConversiones
-                .FromSqlRaw("EXEC dbo.sp_BuscarHistorialConversionesPorTipo @tipo_conversion", parametroTipo)
+                .FromSqlRaw("EXEC dbo.sp_BuscarHistorialConversionesPorTipo @TipoConversion", parametroTipo)
                 .AsNoTracking()
                 .ToListAsync();
         }
@@ -158,8 +158,8 @@ public class RepositorioHistorialConversion : IRepositorioHistorialConversion
 
         try
         {
-            var parametroEntrada = new SqlParameter("@valor_entrada", SqlDbType.VarChar, 64) { Value = valorEntrada };
-            var consulta = $"SELECT dbo.{nombreFuncion}(@valor_entrada) AS valor_salida";
+            var parametroEntrada = new SqlParameter("@ValorEntrada", SqlDbType.VarChar, 64) { Value = valorEntrada };
+            var consulta = $"SELECT dbo.{nombreFuncion}(@ValorEntrada) AS valor_salida";
             var resultado = await _contexto.ResultadosFunciones
                 .FromSqlRaw(consulta, parametroEntrada)
                 .AsNoTracking()
@@ -179,16 +179,40 @@ public class RepositorioHistorialConversion : IRepositorioHistorialConversion
         }
     }
 
+    public async Task RegistrarErrorAsync(RegistroError registroError)
+    {
+        try
+        {
+            var parametros = new[]
+            {
+                new SqlParameter("@NombreProcedimiento", SqlDbType.VarChar, 128) { Value = registroError.NombreProcedimiento },
+                new SqlParameter("@NumeroError", SqlDbType.Int) { Value = (object?)registroError.NumeroError ?? DBNull.Value },
+                new SqlParameter("@SeveridadError", SqlDbType.Int) { Value = (object?)registroError.SeveridadError ?? DBNull.Value },
+                new SqlParameter("@EstadoError", SqlDbType.Int) { Value = (object?)registroError.EstadoError ?? DBNull.Value },
+                new SqlParameter("@MensajeError", SqlDbType.NVarChar, 4000) { Value = registroError.MensajeError }
+            };
+
+            await _contexto.Database.ExecuteSqlRawAsync(
+                "EXEC dbo.sp_RegistrarError @NombreProcedimiento, @NumeroError, @SeveridadError, @EstadoError, @MensajeError",
+                parametros);
+        }
+        catch (Exception excepcion)
+        {
+            _registrador.LogError(excepcion, "No se pudo registrar el error del procedimiento {NombreProcedimiento}.", registroError.NombreProcedimiento);
+            throw;
+        }
+    }
+
     private static SqlParameter[] CrearParametrosHistorial(HistorialConversion historialConversion)
     {
         return
         [
-            new SqlParameter("@id_historial_conversion", SqlDbType.Int) { Value = historialConversion.IdHistorialConversion },
-            new SqlParameter("@tipo_conversion", SqlDbType.VarChar, 100) { Value = historialConversion.TipoConversion },
-            new SqlParameter("@valor_entrada", SqlDbType.VarChar, 64) { Value = historialConversion.ValorEntrada },
-            new SqlParameter("@valor_salida", SqlDbType.VarChar, 64) { Value = historialConversion.ValorSalida },
-            new SqlParameter("@usuario_creacion", SqlDbType.VarChar, 100) { Value = historialConversion.UsuarioCreacion },
-            new SqlParameter("@usuario_modificacion", SqlDbType.VarChar, 100) { Value = historialConversion.UsuarioModificacion ?? historialConversion.UsuarioCreacion }
+            new SqlParameter("@IdHistorialConversion", SqlDbType.Int) { Value = historialConversion.IdHistorialConversion },
+            new SqlParameter("@TipoConversion", SqlDbType.VarChar, 100) { Value = historialConversion.TipoConversion },
+            new SqlParameter("@ValorEntrada", SqlDbType.VarChar, 64) { Value = historialConversion.ValorEntrada },
+            new SqlParameter("@ValorSalida", SqlDbType.VarChar, 64) { Value = historialConversion.ValorSalida },
+            new SqlParameter("@UsuarioCreacion", SqlDbType.VarChar, 100) { Value = historialConversion.UsuarioCreacion },
+            new SqlParameter("@UsuarioModificacion", SqlDbType.VarChar, 100) { Value = historialConversion.UsuarioModificacion ?? historialConversion.UsuarioCreacion }
         ];
     }
 }

@@ -39,4 +39,11 @@ public class HistorialConversion
     [StringLength(100)]
     [Column("usuario_modificacion")]
     public string? UsuarioModificacion { get; set; }
+
+    [Column("fecha_eliminacion")]
+    public DateTime? FechaEliminacion { get; set; }
+
+    [StringLength(100)]
+    [Column("usuario_eliminacion")]
+    public string? UsuarioEliminacion { get; set; }
 }
